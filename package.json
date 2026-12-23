@@ -1,0 +1,9 @@
+{
+  "name": "revendeurs-2-0",
+  "version": "1.0.0",
+  "description": "REVENDEURS 2.0 - Hyper-marché Moov avec espace revendeurs, robot commercial et panneau admin.",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "license": "MIT"
+}
