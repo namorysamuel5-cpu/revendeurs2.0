@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REVENDEURS 2.0 — Hyper-Marché & Forfaits Moov</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; font-size: 14px; background: #f8fafc; color: #0f172a; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+  <!-- HEADER FIXE -->
+  <header class="fixed top-0 left-0 right-0 h-14 bg-white/95 backdrop-blur border-b border-slate-200 z-40 px-3 flex items-center justify-between">
+    <div class="flex items-center gap-2 cursor-pointer" onclick="navigate('home')">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm">
+        <i data-lucide="zap" class="w-4 h-4"></i>
+      </div>
+      <span class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900">REVENDEURS <span class="text-blue-600">2.0</span></span>
+      <span id="dbBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Supabase</span>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnGroupTop" onclick="navigate('groupe')" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 transition">
+        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+        <span>Groupe</span>
+      </button>
+      <button id="authBtn" onclick="openAuthModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition flex items-center gap-1.5">
+        <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+        <span id="authBtnLabel">Connexion</span>
+      </button>
+      <button id="logoutBtn" onclick="logout()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">
+        Quitter
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main id="app" class="pt-14 pb-20 w-full min-h-screen"></main>
+
+  <!-- BARRE DE NAVIGATION HORIZONTALE FIXE EN BAS -->
+  <nav id="bottomNav" class="fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-slate-200 z-40 flex items-center justify-around px-1 shadow-lg"></nav>
+
+  <!-- MODALE AUTHENTIFICATION -->
+  <div id="authModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-base">Connexion / Inscription</h3>
+        <button onclick="closeAuthModal()" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="authStep1">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nom complet</label>
+            <input id="authName" type="text" placeholder="Ex: Jean Kouassi" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Numéro de téléphone (CI)</label>
+            <input id="authPhone" type="tel" placeholder="01XXXXXXXX" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mot de passe (min 6 caractères)</label>
+            <input id="authPass" type="password" placeholder="••••••" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <button onclick="submitAuth()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition">Recevoir code OTP WhatsApp</button>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2 text-center">Accès rapide démo</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="loginDemo('client')" class="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Client</button>
+            <button onclick="loginDemo('reseller')" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 border border-emerald-200">Revendeur</button>
+            <button onclick="loginDemo('admin')" class="py-1.5 px-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700 border border-blue-200">Admin</button>
+          </div>
+        </div>
+      </div>
+      <div id="authStep2" class="hidden space-y-3">
+        <p class="text-xs text-slate-600 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+          Code OTP simulé envoyé depuis le <strong>01 00 96 78 75</strong> sur WhatsApp : <strong id="demoOtpCode" class="text-emerald-700">123456</strong>
+        </p>
+        <input id="authOtpInput" type="text" placeholder="Entrez le code à 6 chiffres" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm text-center tracking-widest font-bold" />
+        <button onclick="verifyOtp()" class="w-full py-2.5 bg-emerald-600 text-white rounded-xl font-semibold text-sm hover:bg-emerald-700">Valider & Entrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE COMMANDE -->
+  <div id="orderModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-base" id="omTitle">Passer commande</h3>
+        <button onclick="closeOrderModal()" class="p-1 text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="omPaymentInfo" class="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900"></div>
+      <div class="space-y-3">
+        <input id="omClientName" type="text" placeholder="Votre nom complet" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+        <input id="omMoovNumber" type="tel" placeholder="Numéro Moov à recharger" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+        <input id="omWhatsapp" type="tel" placeholder="Votre numéro WhatsApp" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Capture d'écran du dépôt</label>
+          <input id="omProof" type="file" accept="image/*" onchange="handleOrderProof(event)" class="w-full text-xs text-slate-600" />
+        </div>
+        <button onclick="submitModalOrder()" class="w-full py-2.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700">Confirmer la commande</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PHONE = '0100967875';
+    const SUPABASE_URL = 'https://hovsqfgkzecequesoisq.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Jaa55ltKV_lNlrByTJrJyQ_9pg3Barb';
+
+    const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const DEFAULT_STATE = {
+      view: 'home',
+      adminTab: 'orders',
+      user: null,
+      activeShopId: null,
+      slideIdx: 0,
+      slides: [
+        { title: 'REVENDEURS 2.0 — Hyper-Marché Moov', sub: 'Forfaits rapides, boutiques certifiées et robot commercial 24h/24', bg: 'from-blue-600 to-indigo-700' },
+        { title: 'Ouvrez votre boutique à 500F / 2 semaines', sub: 'Fixez vos tarifs, gérez vos clients et touchez vos commissions instantanément', bg: 'from-emerald-600 to-teal-700' },
+        { title: 'Délai de traitement : 20 min max', sub: 'Commandez en toute sécurité avec preuve de dépôt vérifiée', bg: 'from-slate-800 to-blue-900' }
+      ],
+      hours: { open: '07:00', close: '22:00', isOpen: true },
+      offers: [
+        { id: 1, name: 'Forfait Moov 500F', price: 500, commission: 200, desc: 'Recharge rapide Moov', status: 'open' },
+        { id: 2, name: 'Forfait Moov 1000F', price: 1000, commission: 400, desc: 'Offre populaire', status: 'open' },
+        { id: 3, name: 'Forfait Moov 2000F', price: 2000, commission: 600, desc: 'Bonus data inclus', status: 'open' },
+        { id: 4, name: 'Forfait Moov 4000F', price: 4000, commission: 1000, desc: 'Pack Maxi', status: 'open' }
+      ],
+      shops: [
+        {
+          id: 'shop-1',
+          name: 'Kouassi Express',
+          ownerPhone: '0140112233',
+          logo: '',
+          certified: true,
+          locked: false,
+          taxPaid: true,
+          paymentInfo: 'Wave / Moov Money : 01 40 11 22 33 (Kouassi)',
+          announcement: 'Promo spéciale ce week-end ! Réponse en 5 min.',
+          rating: 4.9,
+          comments: [{ author: 'Aïcha B.', text: 'Service très rapide et fiable !', stars: 5 }]
+        },
+        {
+          id: 'shop-2',
+          name: 'Ivoire Data Hub',
+          ownerPhone: '0155667788',
+          logo: '',
+          certified: false,
+          locked: false,
+          taxPaid: false,
+          paymentInfo: 'Moov Money : 01 55 66 77 88',
+          announcement: 'Ouvert tous les jours.',
+          rating: 4.5,
+          comments: []
+        }
+      ],
+      orders: [],
+      group: {
+        name: 'Groupe Privé Revendeurs 2.0',
+        logo: '',
+        members: ['0100967875', '0140112233', '0155667788'],
+        messages: [
+          { sender: 'Admin (0100967875)', text: 'Bienvenue dans le groupe privé des revendeurs !', time: '09:00', img: '' }
+        ]
+      }
+    };
+
+    let state = JSON.parse(localStorage.getItem('revendeurs_v2_state') || 'null') || DEFAULT_STATE;
+    let bot = { step: 1, offerId: null, name: '', moov: '', whatsapp: '', proofFile: null, proofName: '', done: false };
+    let pendingAuth = null;
+    let currentOrderCtx = { offer: null, shop: null, proofFile: null, proofName: '' };
+    let groupPhotoFile = null;
+
+    function saveLocal() {
+      localStorage.setItem('revendeurs_v2_state', JSON.stringify(state));
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function uploadFile(bucket, file) {
+      if (!file) return '';
+      if (!sb) return URL.createObjectURL(file);
+      const path = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error } = await sb.storage.from(bucket).upload(path, file, { upsert: true });
+      if (error) {
+        console.warn('Upload fallback local:', error.message);
+        return '';
+      }
+      const { data } = sb.storage.from(bucket).getPublicUrl(path);
+      return data?.publicUrl || '';
+    }
+
+    async function syncFromSupabase() {
+      if (!sb) return;
+      try {
+        const [offersRes, shopsRes, ordersRes, msgsRes, settingsRes] = await Promise.all([
+          sb.from('offers').select('*').order('id', { ascending: true }),
+          sb.from('shops').select('*').order('created_at', { ascending: true }),
+          sb.from('orders').select('*').order('created_at', { ascending: false }),
+          sb.from('group_messages').select('*').order('created_at', { ascending: true }),
+          sb.from('settings').select('*')
+        ]);
+
+        if (!offersRes.error && offersRes.data?.length) {
+          state.offers = offersRes.data.map(o => ({
+            id: o.id, name: o.name, price: o.price, commission: o.commission || 0, desc: o.description || '', status: o.status || 'open'
+          }));
+        }
+        if (!shopsRes.error && shopsRes.data?.length) {
+          state.shops = shopsRes.data.map(s => ({
+            id: s.id, name: s.name, ownerPhone: s.owner_phone, logo: s.logo_url || '',
+            certified: !!s.certified, locked: !!s.locked, taxPaid: !!s.tax_paid,
+            paymentInfo: s.payment_info || '', announcement: s.announcement || '',
+            rating: Number(s.rating || 5), comments: []
+          }));
+        }
+        if (!ordersRes.error && ordersRes.data) {
+          state.orders = ordersRes.data.map(o => ({
+            id: o.id, offerName: o.offer_name, price: o.price, clientName: o.client_name,
+            moovNumber: o.moov_number, contactWhatsapp: o.contact_whatsapp,
+            source: o.source, proofUrl: o.proof_url || '', status: o.status
+          }));
+        }
+        if (!msgsRes.error && msgsRes.data) {
+          state.group.messages = msgsRes.data.map(m => ({
+            sender: m.sender_name,
+            text: m.text || '',
+            img: m.image_url || '',
+            time: new Date(m.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          }));
+        }
+        if (!settingsRes.error && settingsRes.data) {
+          const h = settingsRes.data.find(x => x.key === 'hours');
+          if (h?.value) state.hours = { ...state.hours, ...h.value };
+          const g = settingsRes.data.find(x => x.key === 'group_info');
+          if (g?.value) state.group = { ...state.group, ...g.value };
+        }
+        saveLocal();
+        render();
+      } catch (e) {
+        console.warn('Sync Supabase ignorée (mode local actif):', e);
+      }
+    }
+
+    function navigate(v, shopId = null) {
+      if (v === 'admin' && (!state.user || state.user.role !== 'admin')) {
+        openAuthModal(); return;
+      }
+      if ((v === 'reseller' || v === 'groupe') && !state.user) {
+        openAuthModal(); return;
+      }
+      state.view = v;
+      if (shopId !== null) state.activeShopId = shopId;
+      saveLocal();
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    function renderHeaderAndNav() {
+      const btnGroup = document.getElementById('btnGroupTop');
+      const authLabel = document.getElementById('authBtnLabel');
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (state.user && (state.user.role === 'reseller' || state.user.role === 'admin')) {
+        btnGroup.classList.remove('hidden');
+        btnGroup.classList.add('flex');
+      } else {
+        btnGroup.classList.add('hidden');
+        btnGroup.classList.remove('flex');
+      }
+      authLabel.textContent = state.user ? state.user.name.split(' ')[0] : 'Connexion';
+      logoutBtn.classList.toggle('hidden', !state.user);
+
+      const items = [
+        { id: 'home', label: 'Accueil', icon: 'home' },
+        { id: 'shops', label: 'Boutiques', icon: 'store' },
+        { id: 'robot', label: 'Robot', icon: 'bot' }
+      ];
+      if (state.user && (state.user.role === 'reseller' || state.user.role === 'admin')) {
+        items.push({ id: 'reseller', label: 'Revendeur', icon: 'briefcase' });
+      }
+      if (state.user && state.user.role === 'admin') {
+        items.push({ id: 'admin', label: 'Admin', icon: 'shield' });
+      }
+      document.getElementById('bottomNav').innerHTML = items.map(it => {
+        const active = state.view === it.id;
+        return `<button onclick="navigate('${it.id}')" class="flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-xl transition ${active ? 'text-blue-600 bg-blue-50 font-bold' : 'text-slate-500 hover:text-slate-800'}">
+          <i data-lucide="${it.icon}" class="w-4 h-4"></i>
+          <span class="text-[11px]">${it.label}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function viewHome() {
+      const s = state.slides[state.slideIdx % state.slides.length];
+      return `
+        <div class="w-full max-w-6xl mx-auto p-3 sm:p-5 space-y-5">
+          <div class="rounded-2xl bg-gradient-to-r ${s.bg} text-white p-6 sm:p-10 shadow-md transition-all">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+              <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-semibold">
+                ${state.hours.isOpen ? '🟢 Ouvert' : '🔴 Fermé'} (${state.hours.open} - ${state.hours.close})
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-semibold">⏱ Délai max : 20 min</span>
+            </div>
+            <h1 class="text-xl sm:text-3xl font-extrabold mb-1.5">${escapeHtml(s.title)}</h1>
+            <p class="text-sm text-white/90 max-w-2xl mb-4">${escapeHtml(s.sub)}</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="navigate('robot')" class="px-4 py-2 rounded-xl bg-white text-blue-700 font-bold text-xs sm:text-sm hover:bg-blue-50 transition">Commander via le Robot</button>
+              <button onclick="navigate('shops')" class="px-4 py-2 rounded-xl bg-white/15 border border-white/30 text-white font-semibold text-xs sm:text-sm hover:bg-white/25 transition">Voir les Boutiques</button>
+            </div>
+          </div>
+
+          <section>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Forfaits Moov Disponibles</h2>
+              <button onclick="navigate('robot')" class="text-xs font-semibold text-blue-600 hover:underline">Utiliser le Robot →</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              ${state.offers.map(o => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between shadow-sm">
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold text-slate-500 uppercase">Moov</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${o.status === 'open' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${o.status === 'open' ? 'DISPO' : 'FERMÉ'}</span>
+                    </div>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900">${escapeHtml(o.name)}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(o.desc)}</p>
+                  </div>
+                  <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="font-extrabold text-blue-600 text-sm">${o.price} F</span>
+                    <button ${o.status !== 'open' ? 'disabled' : ''} onclick="openOrderModal(${o.id}, null)" class="px-3 py-1.5 rounded-lg text-xs font-bold ${o.status === 'open' ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Commander</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function viewShops() {
+      if (state.activeShopId) {
+        const shop = state.shops.find(x => String(x.id) === String(state.activeShopId));
+        if (shop) {
+          return `
+            <div class="w-full max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
+              <button onclick="navigate('shops', '')" class="text-xs font-bold text-blue-600 flex items-center gap-1 hover:underline">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Retour aux boutiques
+              </button>
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-16 h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-xl overflow-hidden shrink-0">
+                    ${shop.logo ? `<img src="${shop.logo}" class="w-full h-full object-cover" />` : escapeHtml(shop.name.slice(0,2).toUpperCase())}
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h2 class="text-lg font-extrabold">${escapeHtml(shop.name)}</h2>
+                      ${shop.certified ? '<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">✓ Certifiée</span>' : ''}
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Note : ⭐ ${shop.rating}/5 • ${shop.comments.length} avis</p>
+                    <p class="text-xs font-semibold text-emerald-700 mt-1">💳 Paiement boutique : ${escapeHtml(shop.paymentInfo)}</p>
+                  </div>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${shop.locked ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${shop.locked ? 'Verrouillée' : 'Boutique Ouverte'}</span>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                <strong>Annonce :</strong> ${escapeHtml(shop.announcement)}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                ${state.offers.map(o => `
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
+                    <div>
+                      <h4 class="font-bold text-sm">${escapeHtml(o.name)}</h4>
+                      <p class="text-xs text-slate-500">${escapeHtml(o.desc)}</p>
+                    </div>
+                    <div class="mt-3 pt-2 border-t flex items-center justify-between">
+                      <span class="font-extrabold text-blue-600 text-sm">${o.price} F</span>
+                      <button ${shop.locked || o.status !== 'open' ? 'disabled' : ''} onclick="openOrderModal(${o.id}, '${shop.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white disabled:bg-slate-200 disabled:text-slate-400">Commander</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+      return `
+        <div class="w-full max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold">Hyper-Marché des Boutiques</h2>
+            <p class="text-xs text-slate-500">Choisissez une boutique certifiée pour commander directement.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${state.shops.map(sh => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-14 h-14 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-lg overflow-hidden shrink-0">
+                    ${sh.logo ? `<img src="${sh.logo}" class="w-full h-full object-cover" />` : escapeHtml(sh.name.slice(0,2).toUpperCase())}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="font-bold text-sm truncate">${escapeHtml(sh.name)}</h3>
+                      ${sh.certified ? '<span class="text-blue-600 text-xs">✓</span>' : ''}
+                    </div>
+                    <p class="text-xs text-slate-500">⭐ ${sh.rating} • ${sh.locked ? 'Verrouillée' : 'Ouverte'}</p>
+                    <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(sh.announcement)}</p>
+                  </div>
+                </div>
+                <button onclick="navigate('shops', '${sh.id}')" class="mt-4 w-full py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 transition">Entrer dans la boutique</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewRobot() {
+      const offer = state.offers.find(o => o.id === bot.offerId);
+      return `
+        <div class="fixed top-14 bottom-16 left-0 right-0 flex flex-col bg-slate-50">
+          <div class="bg-blue-600 text-white px-4 py-2.5 flex items-center justify-between shrink-0">
+            <div>
+              <h2 class="font-bold text-sm flex items-center gap-1.5"><i data-lucide="bot" class="w-4 h-4"></i> Robot Commercial (Public)</h2>
+              <p class="text-[11px] text-blue-100">Étape ${bot.done ? 'Validée' : bot.step + '/5'} • Wave Admin : 01 00 96 78 75</p>
+            </div>
+            <button onclick="resetBot()" class="px-2.5 py-1 rounded-lg bg-white/20 text-[11px] font-semibold hover:bg-white/30">Recommencer</button>
+          </div>
+          <div class="flex-1 overflow-y-auto p-3 sm:p-4 max-w-2xl w-full mx-auto space-y-3">
+            ${bot.done ? `
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center space-y-2">
+                <div class="text-2xl">✅</div>
+                <h3 class="font-extrabold text-emerald-800 text-sm">Commande validée et transmise à l'Admin !</h3>
+                <p class="text-xs text-emerald-700">Forfait : <strong>${offer ? offer.name : ''}</strong> • Numéro Moov : <strong>${escapeHtml(bot.moov)}</strong></p>
+                <p class="text-xs text-slate-600">Délai de traitement estimé : 20 min max.</p>
+                <button onclick="resetBot()" class="mt-2 px-4 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold">Nouvelle commande</button>
+              </div>
+            ` : bot.step === 1 ? `
+              <p class="text-xs font-semibold text-slate-600">1. Choisissez votre forfait :</p>
+              <div class="grid grid-cols-2 gap-2">
+                ${state.offers.filter(o => o.status === 'open').map((o, i) => `
+                  <button onclick="botSelectOffer(${o.id})" class="p-2.5 bg-white border border-slate-200 rounded-xl text-left hover:border-blue-500 hover:bg-blue-50 transition">
+                    <div class="text-[10px] font-bold text-blue-600">Choix ${i+1}</div>
+                    <div class="font-bold text-xs">${escapeHtml(o.name)}</div>
+                    <div class="text-xs font-extrabold text-slate-900">${o.price} F</div>
+                  </button>
+                `).join('')}
+              </div>
+            ` : bot.step === 2 ? `
+              <p class="text-xs font-semibold text-slate-600">2. Entrez votre nom complet :</p>
+              <input id="botInput" value="${escapeHtml(bot.name)}" placeholder="Ex: Marc Konan" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+              <div class="flex gap-2">
+                <button onclick="bot.step=1;render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold">← Retour</button>
+                <button onclick="botNext(2)" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Continuer →</button>
+              </div>
+            ` : bot.step === 3 ? `
+              <p class="text-xs font-semibold text-slate-600">3. Numéro Moov à recharger :</p>
+              <input id="botInput" type="tel" value="${escapeHtml(bot.moov)}" placeholder="01XXXXXXXX" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+              <div class="flex gap-2">
+                <button onclick="bot.step=2;render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold">← Retour</button>
+                <button onclick="botNext(3)" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Continuer →</button>
+              </div>
+            ` : bot.step === 4 ? `
+              <p class="text-xs font-semibold text-slate-600">4. Votre numéro WhatsApp de contact :</p>
+              <input id="botInput" type="tel" value="${escapeHtml(bot.whatsapp)}" placeholder="01XXXXXXXX" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+              <div class="flex gap-2">
+                <button onclick="bot.step=3;render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold">← Retour</button>
+                <button onclick="botNext(4)" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">Continuer →</button>
+              </div>
+            ` : `
+              <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900">
+                5. Effectuez le dépôt de <strong>${offer ? offer.price : ''} F</strong> sur le Wave Admin <strong>01 00 96 78 75</strong> puis ajoutez la capture d'écran :
+              </div>
+              <input type="file" accept="image/*" onchange="handleBotProof(event)" class="text-xs w-full" />
+              ${bot.proofName ? `<p class="text-[11px] text-emerald-700 font-semibold">Fichier : ${escapeHtml(bot.proofName)}</p>` : ''}
+              <div class="flex gap-2 pt-2">
+                <button onclick="bot.step=4;render();" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-bold">← Retour</button>
+                <button onclick="submitBotOrder()" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Confirmer & Envoyer</button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewReseller() {
+      const myOrders = state.orders.filter(o => o.source === 'shop');
+      return `
+        <div class="w-full max-w-5xl mx-auto p-3 sm:p-5 space-y-4">
+          <div class="bg-emerald-600 text-white rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold">Espace Revendeur</h2>
+              <p class="text-xs text-emerald-100">Location boutique : 500F / 2 semaines • Gains : 200F / 400F / 600F / 1000F</p>
+            </div>
+            <button onclick="navigate('groupe')" class="px-3 py-1.5 rounded-xl bg-white text-emerald-700 font-bold text-xs">Ouvrir Groupe Privé</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <h3 class="font-bold text-sm mb-3">Commandes de votre boutique (${myOrders.length})</h3>
+            ${myOrders.length === 0 ? '<p class="text-xs text-slate-500">Aucune commande boutique pour le moment.</p>' : myOrders.map(o => `
+              <div class="py-2 border-b last:border-0 flex items-center justify-between text-xs">
+                <div><strong>${escapeHtml(o.offerName)}</strong> — ${escapeHtml(o.clientName)} (${escapeHtml(o.moovNumber)})</div>
+                <span class="px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700">${o.status}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function viewGroupe() {
+      return `
+        <div class="fixed top-14 bottom-16 left-0 right-0 flex flex-col bg-slate-100">
+          <div class="bg-emerald-700 text-white px-4 py-2.5 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs overflow-hidden">
+                ${state.group.logo ? `<img src="${state.group.logo}" class="w-full h-full object-cover" />` : 'GP'}
+              </div>
+              <div>
+                <div class="font-bold text-sm">${escapeHtml(state.group.name)}</div>
+                <div class="text-[10px] text-emerald-100">${state.group.members.length} membres • Privé</div>
+              </div>
+            </div>
+          </div>
+          <div class="flex-1 overflow-y-auto p-3 space-y-2 max-w-3xl w-full mx-auto">
+            ${state.group.messages.map(m => `
+              <div class="bg-white rounded-xl p-2.5 shadow-sm border border-slate-200 max-w-md space-y-1.5">
+                <div class="text-[10px] font-bold text-emerald-700">${escapeHtml(m.sender)} <span class="text-slate-400 font-normal">• ${m.time}</span></div>
+                ${m.text ? `<p class="text-xs">${escapeHtml(m.text)}</p>` : ''}
+                ${m.img ? `<img src="${m.img}" class="rounded-lg max-h-56 object-cover border" />` : ''}
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-white border-t border-slate-200 p-2 flex items-center gap-2 max-w-3xl w-full mx-auto">
+            <label class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer text-slate-600" title="Photo">
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <input type="file" accept="image/*" class="hidden" onchange="onGroupPhoto(event)" />
+            </label>
+            <input id="grpMsgInput" placeholder="Écrire un message..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+            <button onclick="sendGroupMsg()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">Envoyer</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function viewAdmin() {
+      return `
+        <div class="w-full max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold">Tableau de bord Admin</h2>
+            <div class="flex gap-1.5">
+              ${['orders','offers','taxe'].map(t => `<button onclick="state.adminTab='${t}';render();" class="px-3 py-1.5 rounded-lg text-xs font-bold ${state.adminTab===t ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">${t==='orders'?'Commandes':t==='offers'?'Forfaits':'Taxe & Boutiques'}</button>`).join('')}
+            </div>
+          </div>
+          ${state.adminTab === 'orders' ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 divide-y">
+              ${state.orders.length === 0 ? '<p class="text-xs text-slate-500">Aucune commande enregistrée.</p>' : state.orders.map(o => `
+                <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-bold">${escapeHtml(o.offerName)} — ${o.price}F (${o.source === 'shop' ? 'Boutique' : 'Public'})</div>
+                    <div class="text-slate-500">Contact : <a class="text-emerald-600 font-semibold" href="https://wa.me/+225${o.contactWhatsapp}" target="_blank">WhatsApp ${escapeHtml(o.contactWhatsapp)}</a> • Moov : ${escapeHtml(o.moovNumber)}</div>
+                    ${o.proofUrl ? `<a href="${o.proofUrl}" target="_blank" class="text-blue-600 underline text-[11px]">Voir capture dépôt</a>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full font-bold bg-slate-100">${o.status}</span>
+                    <button onclick="adminSetOrder('${o.id}','VALIDÉE')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Valider</button>
+                    <button onclick="adminSetOrder('${o.id}','REFUSÉE')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Refuser</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : state.adminTab === 'offers' ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+              ${state.offers.map(o => `
+                <div class="flex items-center justify-between text-xs border-b pb-2">
+                  <div><strong>${escapeHtml(o.name)}</strong> (${o.price} F) — <span class="${o.status==='open'?'text-emerald-600':'text-rose-600'} font-bold">${o.status==='open'?'OUVERT':'FERMÉ'}</span></div>
+                  <button onclick="adminToggleOffer(${o.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">Ouvrir / Fermer</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+              ${state.shops.map(sh => `
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs border-b pb-2">
+                  <div><strong>${escapeHtml(sh.name)}</strong> — Taxe : <span class="${sh.taxPaid?'text-emerald-600':'text-rose-600'} font-bold">${sh.taxPaid?'PAYÉE':'EN RETARD'}</span></div>
+                  <div class="flex gap-1.5">
+                    <button onclick="adminToggleCert('${sh.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold">${sh.certified?'Retirer badge':'Certifier'}</button>
+                    <button onclick="adminToggleLock('${sh.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">${sh.locked?'Déverrouiller':'Verrouiller'}</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function render() {
+      renderHeaderAndNav();
+      const app = document.getElementById('app');
+      if (state.view === 'home') app.innerHTML = viewHome();
+      else if (state.view === 'shops') app.innerHTML = viewShops();
+      else if (state.view === 'robot') app.innerHTML = viewRobot();
+      else if (state.view === 'reseller') app.innerHTML = viewReseller();
+      else if (state.view === 'groupe') app.innerHTML = viewGroupe();
+      else if (state.view === 'admin') app.innerHTML = viewAdmin();
+      lucide.createIcons();
+    }
+
+    function openAuthModal() {
+      document.getElementById('authModal').classList.remove('hidden');
+      document.getElementById('authStep1').classList.remove('hidden');
+      document.getElementById('authStep2').classList.add('hidden');
+    }
+    function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); }
+    function submitAuth() {
+      const name = document.getElementById('authName').value.trim();
+      const phone = document.getElementById('authPhone').value.trim();
+      const pass = document.getElementById('authPass').value;
+      if (!name || phone.length < 8 || pass.length < 6) { alert('Remplissez tous les champs (mot de passe min 6 caractères).'); return; }
+      const code = '123456';
+      pendingAuth = { name, phone, role: phone === ADMIN_PHONE ? 'admin' : 'client', code };
+      document.getElementById('demoOtpCode').textContent = code;
+      document.getElementById('authStep1').classList.add('hidden');
+      document.getElementById('authStep2').classList.remove('hidden');
+    }
+    function verifyOtp() {
+      if (document.getElementById('authOtpInput').value.trim() !== pendingAuth.code) { alert('Code incorrect'); return; }
+      state.user = { name: pendingAuth.name, phone: pendingAuth.phone, role: pendingAuth.role };
+      saveLocal(); closeAuthModal(); render();
+    }
+    function loginDemo(role) {
+      state.user = role === 'admin'
+        ? { name: 'Admin', phone: ADMIN_PHONE, role: 'admin' }
+        : role === 'reseller'
+          ? { name: 'Kouassi Revendeur', phone: '0140112233', role: 'reseller' }
+          : { name: 'Client Démo', phone: '0102030405', role: 'client' };
+      saveLocal(); closeAuthModal(); render();
+    }
+    function logout() {
+      state.user = null;
+      if (state.view === 'admin' || state.view === 'reseller' || state.view === 'groupe') state.view = 'home';
+      saveLocal(); render();
+    }
+
+    function openOrderModal(offerId, shopId) {
+      const offer = state.offers.find(o => o.id === offerId);
+      const shop = shopId ? state.shops.find(s => String(s.id) === String(shopId)) : null;
+      currentOrderCtx = { offer, shop, proofFile: null, proofName: '' };
+      document.getElementById('omTitle').textContent = offer.name + ' (' + offer.price + 'F)';
+      document.getElementById('omPaymentInfo').innerHTML = shop
+        ? `<strong>Paiement en boutique (${escapeHtml(shop.name)}):</strong> ${escapeHtml(shop.paymentInfo)}`
+        : `<strong>Dépôt public Wave Admin :</strong> 01 00 96 78 75`;
+      document.getElementById('orderModal').classList.remove('hidden');
+    }
+    function closeOrderModal() { document.getElementById('orderModal').classList.add('hidden'); }
+    function handleOrderProof(e) {
+      const f = e.target.files[0] || null;
+      currentOrderCtx.proofFile = f;
+      currentOrderCtx.proofName = f ? f.name : '';
+    }
+    async function submitModalOrder() {
+      const clientName = document.getElementById('omClientName').value.trim() || 'Client';
+      const moovNumber = document.getElementById('omMoovNumber').value.trim();
+      const whatsapp = document.getElementById('omWhatsapp').value.trim();
+      if (!moovNumber || !whatsapp) { alert('Indiquez votre numéro Moov et WhatsApp.'); return; }
+      const isShop = !!currentOrderCtx.shop;
+      const proofUrl = await uploadFile('proofs', currentOrderCtx.proofFile);
+      const payload = {
+        offer_id: currentOrderCtx.offer.id,
+        offer_name: currentOrderCtx.offer.name,
+        price: currentOrderCtx.offer.price,
+        client_name: clientName,
+        moov_number: moovNumber,
+        contact_whatsapp: isShop ? currentOrderCtx.shop.ownerPhone : whatsapp,
+        shop_id: isShop ? currentOrderCtx.shop.id : null,
+        source: isShop ? 'shop' : 'public',
+        proof_url: proofUrl,
+        status: 'EN ATTENTE'
+      };
+      if (sb) {
+        const { error } = await sb.from('orders').insert(payload);
+        if (error) console.warn('Insert Supabase order:', error.message);
+      }
+      state.orders.unshift({
+        id: 'ORD-' + Date.now(),
+        offerName: payload.offer_name,
+        price: payload.price,
+        clientName: payload.client_name,
+        moovNumber: payload.moov_number,
+        contactWhatsapp: payload.contact_whatsapp,
+        source: payload.source,
+        proofUrl,
+        status: payload.status
+      });
+      saveLocal(); closeOrderModal(); alert('Commande enregistrée ! Délai max : 20 min.'); render();
+    }
+
+    function botSelectOffer(id) { bot.offerId = id; bot.step = 2; render(); }
+    function botNext(step) {
+      const val = document.getElementById('botInput').value.trim();
+      if (!val) { alert('Veuillez remplir ce champ.'); return; }
+      if (step === 2) bot.name = val;
+      if (step === 3) bot.moov = val;
+      if (step === 4) bot.whatsapp = val;
+      bot.step = step + 1; render();
+    }
+    function handleBotProof(e) {
+      const f = e.target.files[0] || null;
+      bot.proofFile = f;
+      bot.proofName = f ? f.name : '';
+      render();
+    }
+    async function submitBotOrder() {
+      const offer = state.offers.find(o => o.id === bot.offerId);
+      const proofUrl = await uploadFile('proofs', bot.proofFile);
+      const payload = {
+        offer_id: offer ? offer.id : null,
+        offer_name: offer ? offer.name : 'Forfait',
+        price: offer ? offer.price : 0,
+        client_name: bot.name,
+        moov_number: bot.moov,
+        contact_whatsapp: bot.whatsapp,
+        source: 'public',
+        proof_url: proofUrl,
+        status: 'EN ATTENTE'
+      };
+      if (sb) {
+        const { error } = await sb.from('orders').insert(payload);
+        if (error) console.warn('Insert bot order:', error.message);
+      }
+      state.orders.unshift({
+        id: 'BOT-' + Date.now(),
+        offerName: payload.offer_name,
+        price: payload.price,
+        clientName: payload.client_name,
+        moovNumber: payload.moov_number,
+        contactWhatsapp: payload.contact_whatsapp,
+        source: 'public',
+        proofUrl,
+        status: payload.status
+      });
+      bot.done = true; saveLocal(); render();
+    }
+    function resetBot() { bot = { step: 1, offerId: null, name: '', moov: '', whatsapp: '', proofFile: null, proofName: '', done: false }; render(); }
+
+    function onGroupPhoto(e) {
+      groupPhotoFile = e.target.files[0] || null;
+      if (groupPhotoFile) alert('Photo sélectionnée : ' + groupPhotoFile.name + '. Cliquez sur Envoyer.');
+    }
+    async function sendGroupMsg() {
+      const input = document.getElementById('grpMsgInput');
+      const text = input.value.trim();
+      const imgUrl = await uploadFile('group-media', groupPhotoFile);
+      if (!text && !imgUrl) return;
+      const sender = state.user ? state.user.name : 'Membre';
+      if (sb) {
+        const { error } = await sb.from('group_messages').insert({ sender_name: sender, text, image_url: imgUrl });
+        if (error) console.warn('Insert group msg:', error.message);
+      }
+      state.group.messages.push({ sender, text, img: imgUrl, time: new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) });
+      groupPhotoFile = null;
+      saveLocal(); render();
+    }
+
+    async function adminSetOrder(id, st) {
+      if (sb) await sb.from('orders').update({ status: st }).eq('id', id);
+      const o = state.orders.find(x => String(x.id) === String(id));
+      if (o) o.status = st;
+      saveLocal(); render();
+    }
+    async function adminToggleOffer(id) {
+      const o = state.offers.find(x => x.id === id);
+      if (!o) return;
+      const next = o.status === 'open' ? 'closed' : 'open';
+      if (sb) await sb.from('offers').update({ status: next }).eq('id', id);
+      o.status = next;
+      saveLocal(); render();
+    }
+    async function adminToggleCert(id) {
+      const s = state.shops.find(x => String(x.id) === String(id));
+      if (!s) return;
+      const next = !s.certified;
+      if (sb) await sb.from('shops').update({ certified: next }).eq('id', id);
+      s.certified = next;
+      saveLocal(); render();
+    }
+    async function adminToggleLock(id) {
+      const s = state.shops.find(x => String(x.id) === String(id));
+      if (!s) return;
+      const next = !s.locked;
+      if (sb) await sb.from('shops').update({ locked: next }).eq('id', id);
+      s.locked = next;
+      saveLocal(); render();
+    }
+
+    setInterval(() => {
+      if (state.view === 'home') {
+        state.slideIdx = (state.slideIdx + 1) % state.slides.length;
+        render();
+      }
+    }, 5000);
+
+    render();
+    syncFromSupabase();
+  </script>
+</body>
+</html>
